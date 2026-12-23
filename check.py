@@ -28,7 +28,7 @@ with sync_playwright() as w:
     assert pg.locator('details').count()==1 and '15:36' in pg.inner_text('#list')
     pg.click('text=Demain matin'); pg.wait_for_timeout(100); assert 'date=241226&time=0700' in urls[-1], urls[-1]
     pg.click('#lang'); assert 'Брюгге (Brugge)' in pg.inner_text('h1#route'); pass
-    mode['m']='err'; pg.click('text=Ближайший поезд'); pg.wait_for_selector('.bad'); assert 'Повторить' in pg.inner_text('main')
+    mode['m']='err'; pg.click('text=Ближайший поезд'); pg.wait_for_selector('.bad'); assert 'Попробуй ещё раз' in pg.inner_text('main')
     pg.click('#back'); pg.fill('#q','roes'); assert 'Roulers (Roeselare)' in pg.inner_text('#found')
     pg.fill('#q','брю'); assert 'Брюгге' in pg.inner_text('#found')
     assert pg.evaluate('document.documentElement.scrollWidth')<=390 and not errs, errs
