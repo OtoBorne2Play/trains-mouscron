@@ -36,7 +36,12 @@ summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:n
 ol{list-style:none;margin:16px 0 0;padding:0;counter-reset:n}
 li{border-top:1px solid var(--mute);padding:14px 0;display:flex;gap:12px;counter-increment:n}
 li::before{content:counter(n);flex:none;width:34px;height:34px;border-radius:50%;background:var(--main);color:#fff;font-weight:700;text-align:center;line-height:34px}
-li:has(.change){background:var(--sun);color:#10233f;border-radius:12px;padding-inline:10px;margin-inline:-10px}li:has(.change)+li{border:0}
+.hl{background:var(--sun);color:#10233f;border-radius:12px;padding-inline:10px;margin-inline:-10px}.hl+li{border:0}
+.done{opacity:.6}.done::before{content:"✓"}
+#now{background:var(--sun);color:#10233f;border-radius:18px;padding:18px;margin-bottom:14px;font-size:22px}
+#now .big{font-size:30px;font-weight:800;line-height:1.2}#now p{margin:8px 0 0}
+#steps li:first-child{border-top:0}#steps ol{background:var(--soft);border-radius:18px;padding:4px 16px;margin:0}
+.go{background:var(--main);color:#fff}
 li b{font-variant-numeric:tabular-nums}
 .q{display:inline-block;background:var(--main);color:#fff;border-radius:8px;padding:1px 10px;font-weight:700}
 .change{font-weight:700}
@@ -48,6 +53,7 @@ li b{font-variant-numeric:tabular-nums}
 <main>
 <noscript><h1>Ceci est un simple aperçu</h1><p>Les boutons ne marchent pas ici. Ouvre la page avec son lien internet, dans Safari ou Chrome.</p><style>section{display:none}</style></noscript>
 <section id="home">
+  <button id="resume" class="wide go" hidden></button>
   <h1 id="ask"></h1>
   <div class="grid" id="pop"></div>
   <label for="q" id="qlabel"></label>
@@ -63,6 +69,16 @@ li b{font-variant-numeric:tabular-nums}
   <div id="list"></div>
   <button id="more" class="wide" hidden></button>
   <p class="m" id="note"></p>
+</section>
+<section id="live" hidden>
+  <h1 id="ltitle"></h1>
+  <div id="now" role="status"></div>
+  <p id="lbad" class="bad" role="alert"></p>
+  <div id="alts"></div>
+  <div id="steps"></div>
+  <p class="m" id="lnote"></p>
+  <button id="other" class="wide"></button>
+  <button id="stop" class="wide"></button>
 </section>
 </main>
 <script>
@@ -80,8 +96,10 @@ const POP=[
 ['BE.NMBS.008821006','Anvers-Central','Antwerpen-Centraal','Антверпен'],
 [HOME,'Mouscron','Mouscron','Мускрон']];
 const T={
-fr:{other:'Русский',brand:'Trains de Mouscron',ask:'Bonjour Tamara, où allons-nous ?',q:'Une autre ville',ph:'Écris la ville',none:'Aucune gare trouvée',back:'← Changer de ville',go:'Aller',ret:'Retour',now:'Prochain train',last:'Dernier train',tom:'Demain matin',load:'Recherche des trains…',err:'Les horaires ne répondent pas. Vérifie ta connexion internet.',retry:'Réessaie',empty:'Je n’ai trouvé aucun train.',gone:'Le dernier train d’aujourd’hui est déjà parti.',more:'Trains suivants',arr:'arrivée',direct:'Train direct, pas de changement',ch:(n,w)=>`${n} changement${n>1?'s':''}, à ${w}`,late:n=>`Retard : ${n} min`,cancel:'Train supprimé',missed:'Changement impossible à cause du retard',take:'Prends le train marqué',plat:'Voie',off:'Descends à',at:'Va à la gare de',end:'Tu es arrivée !',change:n=>`Change de train : tu as ${n} min pour aller au quai`,walk:'Marche jusqu’à',note:'Horaires en direct. Vérifie la voie sur l’écran de la gare.'},
-ru:{other:'Français',brand:'Поезда из Мускрона',ask:'Привет, Тамара! Куда едем?',q:'Другой город',ph:'Напиши город',none:'Станция не найдена',back:'← Другой город',go:'Туда',ret:'Обратно',now:'Ближайший поезд',last:'Последний поезд',tom:'Завтра утром',load:'Ищем поезда…',err:'Расписание не отвечает. Проверь интернет.',retry:'Попробуй ещё раз',empty:'Поезда не найдены.',gone:'Последний поезд на сегодня уже ушёл.',more:'Следующие поезда',arr:'прибытие',direct:'Прямой поезд, без пересадок',ch:(n,w)=>`Пересадок: ${n}. Где: ${w}`,late:n=>`Опоздание: ${n} мин`,cancel:'Поезд отменён',missed:'Из-за опоздания пересадка невозможна',take:'Садись на поезд с надписью',plat:'Путь',off:'Выходи на станции',at:'Иди на вокзал',end:'Ты приехала!',change:n=>`Пересадка: у тебя ${n} мин, чтобы перейти на платформу`,walk:'Иди пешком до',note:'Расписание в реальном времени. Проверь путь на табло вокзала.'}};
+fr:{other:'Русский',brand:'Trains de Mouscron',ask:'Bonjour Tamara, où allons-nous ?',q:'Une autre ville',ph:'Écris la ville',none:'Aucune gare trouvée',back:'← Changer de ville',go:'Aller',ret:'Retour',now:'Prochain train',last:'Dernier train',tom:'Demain matin',load:'Recherche des trains…',err:'Les horaires ne répondent pas. Vérifie ta connexion internet.',retry:'Réessaie',empty:'Je n’ai trouvé aucun train.',gone:'Le dernier train d’aujourd’hui est déjà parti.',more:'Trains suivants',arr:'arrivée',direct:'Train direct, pas de changement',ch:(n,w)=>`${n} changement${n>1?'s':''}, à ${w}`,late:n=>`Retard : ${n} min`,cancel:'Train supprimé',missed:'Changement impossible à cause du retard',take:'Prends le train marqué',plat:'Voie',off:'Descends à',at:'Va à la gare de',end:'Tu es arrivée !',change:n=>`Change de train : tu as ${n} min pour aller au quai`,walk:'Marche jusqu’à',note:'Horaires en direct. Vérifie la voie sur l’écran de la gare.',
+on:'Je suis déjà dans le train',pick:'Je prends ce train',pickOn:'Je suis dans ce train',mine:'Mon trajet',wait:'Ton train part à',mins:n=>`dans ${n} min`,ride:'Tu es dans le train marqué',offAt:'Tu descends à',soon:'Prépare-toi à descendre à',left:n=>n?`Encore ${n} arrêt${n>1?'s':''} avant`:'C’est le prochain arrêt',next:'Prochain arrêt',chg:'Change de train maintenant',arrived:'Tu es arrivée à',alt:'Prends plutôt un de ces trains :',seek:'Voir d’autres trains',stop:'Arrêter le suivi',upd:h=>`Horaires vérifiés à ${h}.`,old:h=>`Pas de connexion. Derniers horaires reçus à ${h}.`},
+ru:{other:'Français',brand:'Поезда из Мускрона',ask:'Привет, Тамара! Куда едем?',q:'Другой город',ph:'Напиши город',none:'Станция не найдена',back:'← Другой город',go:'Туда',ret:'Обратно',now:'Ближайший поезд',last:'Последний поезд',tom:'Завтра утром',load:'Ищем поезда…',err:'Расписание не отвечает. Проверь интернет.',retry:'Попробуй ещё раз',empty:'Поезда не найдены.',gone:'Последний поезд на сегодня уже ушёл.',more:'Следующие поезда',arr:'прибытие',direct:'Прямой поезд, без пересадок',ch:(n,w)=>`Пересадок: ${n}. Где: ${w}`,late:n=>`Опоздание: ${n} мин`,cancel:'Поезд отменён',missed:'Из-за опоздания пересадка невозможна',take:'Садись на поезд с надписью',plat:'Путь',off:'Выходи на станции',at:'Иди на вокзал',end:'Ты приехала!',change:n=>`Пересадка: у тебя ${n} мин, чтобы перейти на платформу`,walk:'Иди пешком до',note:'Расписание в реальном времени. Проверь путь на табло вокзала.',
+on:'Я уже в поезде',pick:'Я еду на этом поезде',pickOn:'Я в этом поезде',mine:'Моя поездка',wait:'Твой поезд отправляется в',mins:n=>`через ${n} мин`,ride:'Ты в поезде с надписью',offAt:'Тебе выходить на станции',soon:'Готовься выходить на станции',left:n=>n?`Остановок до неё: ${n}`:'Это следующая остановка',next:'Следующая остановка',chg:'Сделай пересадку сейчас',arrived:'Ты приехала:',alt:'Лучше садись на один из этих поездов:',seek:'Посмотреть другие поезда',stop:'Закончить поездку',upd:h=>`Расписание проверено в ${h}.`,old:h=>`Нет связи. Последние данные получены в ${h}.`}};
 const store=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch{return null}};
 let lang=store('lang')==='ru'?'ru':'fr', stations=[], dest=null, ret=false, when='now', trains=[], state='', run=0;
 const t=()=>T[lang], esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
@@ -113,18 +131,30 @@ async function get(path){
     if(r.status===404)return null; if(!r.ok)throw Error(r.status); return await r.json();
   }finally{clearTimeout(k)}
 }
+async function query(a,b,sec,sel='departure'){
+  const [d,h]=Array.isArray(sec)?sec:brussels(sec);
+  return (await get(`connections/?from=${encodeURIComponent(a)}&to=${encodeURIComponent(b)}&date=${d}&time=${h}&timesel=${sel}&format=json&lang=fr`))?.connection||[];
+}
+const key=c=>c.departure.time+c.arrival.time;
+// Trains déjà partis et pas encore arrivés, le plus récent d'abord.
+async function aboard(a,b){
+  const now=Date.now()/1000, all=new Map(); let from=now-3*3600;
+  for(let i=0;i<4&&from<now;i++){
+    const got=await query(a,b,from); if(!got.length)break;
+    got.forEach(c=>all.set(key(c),c)); from=Math.max(from+60,+got.at(-1).departure.time+60);
+  }
+  return [...all.values()].filter(c=>!cancelled(c)&&real(c.departure)<=now+300&&real(c.arrival)>now).sort((x,y)=>y.departure.time-x.departure.time);
+}
 async function load(next){
   const id=++run; if(!next)trains=[];
   state='load'; draw();
-  const [d,h]=next?brussels(+trains.at(-1).departure.time+60):start(), [a,b]=ret?[dest.id,HOME]:[HOME,dest.id];
+  const [a,b]=ret?[dest.id,HOME]:[HOME,dest.id], now=Date.now()/1000;
   try{
-    const j=await get(`connections/?from=${encodeURIComponent(a)}&to=${encodeURIComponent(b)}&date=${d}&time=${h}&timesel=${!next&&when==='last'?'arrival':'departure'}&format=json&lang=fr`);
+    let got=when==='on'?await aboard(a,b):await query(a,b,next?+trains.at(-1).departure.time+60:start(),!next&&when==='last'?'arrival':'departure');
     if(id!==run)return;
-    const seen=new Set(trains.map(c=>c.departure.time+c.arrival.time)), now=Date.now()/1000;
-    let got=j?.connection||[];
     if(when==='last')got=got.filter(ok).sort((x,y)=>y.departure.time-x.departure.time||x.arrival.time-y.arrival.time).slice(0,1);
-    const left=got.filter(c=>!seen.has(c.departure.time+c.arrival.time)&&real(c.departure)>=now-60);
-    trains.push(...left);
+    const seen=new Set(trains.map(key));
+    trains.push(...got.filter(c=>!seen.has(key(c))&&(when==='on'||real(c.departure)>=now-60)));
     state=trains.length?'':when==='last'&&got.length?'gone':'empty';
   }catch{ if(id!==run)return; state='err'; }
   draw();
@@ -133,34 +163,91 @@ const parts=c=>{const v=c.vias?.via||[];return {v,dep:[c.departure,...v.map(x=>x
 const cancelled=c=>{const {dep,arr}=parts(c);return [...dep,...arr].some(x=>x.canceled==='1')};
 const missed=c=>parts(c).v.some(x=>real(x.departure)<real(x.arrival));
 const ok=c=>!cancelled(c)&&!missed(c);
-function card(c,i){
-  const {v,dep,arr}=parts(c), late=Math.round(c.departure.delay/60);
-  const name=x=>esc(label(x.station)), time=x=>`<b>${clock(x.time)}</b>`+(x.delay>=60?` <span class="bad">+${Math.round(x.delay/60)}</span>`:'');
-  const plat=x=>x.platform&&x.platform!=='?'?` <span class="q">${t().plat} ${esc(x.platform)}</span>`:'';
-  const steps=[`${t().at} <b>${name(c.departure)}</b>${plat(c.departure)}`];
+const name=x=>esc(label(x.station)), plat=x=>x.platform&&x.platform!=='?'?` <span class="q">${t().plat} ${esc(x.platform)}</span>`:'';
+const head=(x,to)=>esc(label(x.direction?.name||to.station));
+// Étapes : 0 = gare, puis pour chaque train n : 1+3n monter, 2+3n descendre, 3+3n changer.
+function steps(c,cur){
+  const {v,dep,arr}=parts(c), time=x=>`<b>${clock(x.time)}</b>`+(x.delay>=60?` <span class="bad">+${Math.round(x.delay/60)}</span>`:'');
+  const l=[`${t().at} <b>${name(c.departure)}</b>${plat(c.departure)}`];
   dep.forEach((x,n)=>{
-    steps.push(`${time(x)} · `+(x.walking==='1'?`${t().walk} <b>${name(arr[n])}</b>`:`${t().take} <b>${esc(label(x.direction?.name||arr[n].station))}</b>`));
-    steps.push(`${time(arr[n])} · ${t().off} <b>${name(arr[n])}</b>${v[n]?'':'. '+t().end}`);
-    if(v[n])steps.push(`<span class="change">${t().change(Math.max(0,Math.round((real(v[n].departure)-real(v[n].arrival))/60)))}${plat(v[n].departure)}</span>`);
+    l.push(`${time(x)} · `+(x.walking==='1'?`${t().walk} <b>${name(arr[n])}</b>`:`${t().take} <b>${head(x,arr[n])}</b>`));
+    l.push(`${time(arr[n])} · ${t().off} <b>${name(arr[n])}</b>${v[n]?'':'. '+t().end}`);
+    if(v[n])l.push(`<span class="change">${t().change(Math.max(0,Math.round((real(v[n].departure)-real(v[n].arrival))/60)))}${plat(v[n].departure)}</span>`);
   });
-  const bad=cancelled(c)?t().cancel:missed(c)?t().missed:late>0?t().late(late):'';
-  return `<details${i===Math.max(0,trains.findIndex(ok))?' open':''}><summary><div class="t">${clock(c.departure.time)} → ${clock(c.arrival.time)}</div><div>${v.length?t().ch(v.length,v.map(x=>name(x.arrival)).join(', ')):t().direct}</div>`+
-    (bad?`<div class="bad">${bad}</div>`:'')+`</summary><ol>${steps.map(x=>`<li><div>${x}</div></li>`).join('')}</ol></details>`;
+  return `<ol>${l.map((x,i)=>`<li class="${cur===undefined?(i&&i%3===0?'hl':''):i<cur?'done':i===cur?'hl':''}"${i===cur?' aria-current="step"':''}><div>${x}</div></li>`).join('')}</ol>`;
 }
+function card(c,i,l){
+  const {v}=parts(c), late=Math.round(c.departure.delay/60), bad=cancelled(c)?t().cancel:missed(c)?t().missed:late>0?t().late(late):'';
+  return `<details${i===Math.max(0,l.findIndex(ok))?' open':''}><summary><div class="t">${clock(c.departure.time)} → ${clock(c.arrival.time)}</div><div>${v.length?t().ch(v.length,v.map(x=>name(x.arrival)).join(', ')):t().direct}</div>`+
+    (bad?`<div class="bad">${bad}</div>`:'')+`</summary>${steps(c)}${ok(c)||when==='on'?`<button class="wide go" data-i="${i}">${when==='on'?t().pickOn:t().pick}</button>`:''}</details>`;
+}
+// --- Suivi du trajet choisi. ponytail: position déduite de l'heure et des retards, pas du GPS ;
+// si elle rate un train sans le dire, l'appli la croit dedans. GPS à ajouter si ça arrive.
+let mine=null, live=false, alts=[], altFor='', busy=false;
+try{mine=JSON.parse(store('trip'))}catch{}
+if(mine&&real(mine.c.arrival)<Date.now()/1000-1800)mine=null;
+const save=()=>store('trip',JSON.stringify(mine));
+function follow(c){mine={c,at:Date.now(),old:false};alts=[];altFor='';save();location.hash==='#trajet'?(drawLive(),refresh()):location.hash='trajet'}
+const trainsOf=c=>parts(c).dep.map(x=>x.vehicle).join();
+function broken(c){ // premier train impossible à prendre, -1 si tout va bien
+  const {dep,arr}=parts(c);
+  return dep.findIndex((x,n)=>x.canceled==='1'||arr[n].canceled==='1'||n>0&&real(x)<real(arr[n-1]));
+}
+async function refresh(){
+  if(!mine||busy)return; busy=true; const m=mine, c=m.c, a=c.departure.stationinfo.id, b=c.arrival.stationinfo.id;
+  try{
+    const now=Date.now()/1000, fresh=(await query(a,b,+c.departure.time)).find(x=>x.departure.time===c.departure.time&&trainsOf(x)===trainsOf(c));
+    if(mine!==m)return;
+    if(fresh)m.c=fresh; m.at=Date.now(); m.old=false; save();
+    const k=broken(m.c);
+    if(k<0){alts=[];altFor=''}
+    else{
+      const {dep,arr}=parts(m.c), from=Math.max(now,k?real(arr[k-1]):0), tag=k+'|'+Math.floor(from/300);
+      if(tag!==altFor){alts=(await query(dep[k].stationinfo.id,b,from)).filter(x=>ok(x)&&real(x.departure)>=from).slice(0,3);altFor=tag}
+    }
+  }catch{ m.old=true }finally{ busy=false; if(live)drawLive() }
+}
+function drawLive(){
+  if(!mine)return;
+  const s=t(), c=mine.c, {v,dep,arr}=parts(c), now=Date.now()/1000, last=arr.length-1, k=broken(c);
+  const mins=x=>Math.max(0,Math.ceil((real(x)-now)/60)), hm=x=>clock(real(x)), set=(id,h)=>{if($(id)._h!==h){$(id)._h=h;$(id).innerHTML=h}};
+  let cur, h='';
+  const n=dep.findIndex((x,i)=>now<real(arr[i])); // train en cours ou à venir
+  const stuck=k>=0&&(k===0||now>=real(arr[k-1]));
+  if(stuck)cur=k?3*k:0;
+  else if(n<0){cur=99;h=`<div class="big">${s.arrived} ${name(arr[last])} 🎉</div>`}
+  else if(now<real(dep[n])){
+    const day=brussels(now)[0]===brussels(real(dep[n]))[0]?'':new Date(real(dep[n])*1000).toLocaleDateString(lang,{timeZone:'Europe/Brussels',weekday:'long'})+' ';
+    cur=3*n;
+    h=(n?`<div class="big">${s.chg}${plat(dep[n])}</div>`:'')+`<${n?'p':'div class="big"'}>${s.wait} ${day}${hm(dep[n])}${mins(dep[n])<=90?', '+s.mins(mins(dep[n])):''}</${n?'p':'div'}><p>${s.take} <b>${head(dep[n],arr[n])}</b>${n?'':plat(dep[n])}</p>`;
+  }else{
+    const m=mins(arr[n]), stops=(dep[n].stops?.stop||[]).filter(x=>x.arrivalCanceled!=='1'&&+x.scheduledArrivalTime+ +x.arrivalDelay>now);
+    cur=2+3*n;
+    h=`<div class="big">${m<=4?s.soon:s.offAt} ${name(arr[n])}</div><p><b>${hm(arr[n])}</b>, ${s.mins(m)}. ${s.left(stops.length)}.</p>`+
+      (stops[0]?`<p>${s.next} : <b>${name(stops[0])}</b> ${clock(+stops[0].scheduledArrivalTime+ +stops[0].arrivalDelay)}</p>`:'')+(dep[n].walking==='1'?'':`<p>${s.ride} <b>${head(dep[n],arr[n])}</b></p>`);
+  }
+  $('ltitle').textContent=`${label(c.departure.station)} → ${label(c.arrival.station)}`;
+  set('lbad',k<0?'':(dep[k].canceled==='1'||arr[k].canceled==='1'?s.cancel:s.missed)+(alts.length?'. '+s.alt:''));
+  $('now').hidden=!h; set('now',h); set('steps',steps(c,cur)); $('steps').hidden=k>=0&&alts.length>0; set('alts',alts.map(card).join(''));
+  $('lnote').textContent=(mine.old?s.old:s.upd)(clock(mine.at/1000))+' '+s.note; $('other').textContent=s.seek; $('stop').textContent=s.stop;
+}
+setInterval(()=>{if(live&&!document.hidden){drawLive();if(Date.now()-mine.at>60000&&real(mine.c.arrival)>Date.now()/1000)refresh()}},15000);
 const chips=(el,o,cur)=>$(el).innerHTML=o.map(([k,s])=>`<button data-k="${k}" aria-pressed="${k===cur}">${s}</button>`).join('');
 function draw(){
   const s=t(); document.documentElement.lang=lang; document.title=s.brand;
   $('brand').textContent=s.brand; $('lang').textContent=s.other; $('lang').lang=lang==='fr'?'ru':'fr';
-  $('home').hidden=!!dest; $('trip').hidden=!dest;
+  $('home').hidden=!!dest||live; $('trip').hidden=!dest; $('live').hidden=!live;
+  $('resume').hidden=!mine; $('resume').textContent=s.mine+(mine?` : ${label(mine.c.departure.station)} → ${label(mine.c.arrival.station)}`:'');
+  if(live)return drawLive();
   $('ask').textContent=s.ask; $('qlabel').textContent=s.q; $('q').placeholder=s.ph;
   $('pop').innerHTML=POP.slice(0,8).map(p=>`<button data-id="${p[0]}" data-n="${p[1]}">${short(p)}</button>`).join('');
   if(!dest)return search();
   const a=label('Mouscron'), b=label(dest.name);
   $('back').textContent=s.back; $('route').textContent=ret?`${b} → ${a}`:`${a} → ${b}`;
-  chips('way',[['go',s.go],['ret',s.ret]],ret?'ret':'go'); chips('when',[['now',s.now],['last',s.last],['tom',s.tom]],when);
+  chips('way',[['go',s.go],['ret',s.ret]],ret?'ret':'go'); chips('when',[['now',s.now],['last',s.last],['tom',s.tom],['on',s.on]],when);
   $('msg').textContent={load:s.load,err:s.err,empty:s.empty,gone:s.gone}[state]||''; $('msg').hidden=!state; $('msg').className=state==='err'?'bad':'';
   $('list').innerHTML=trains.map(card).join('');
-  $('more').hidden=state!=='err'&&(!!state||when==='last'); $('more').textContent=state==='err'?s.retry:s.more; $('note').textContent=s.note;
+  $('more').hidden=state!=='err'&&(!!state||when==='last'||when==='on'); $('more').textContent=state==='err'?s.retry:s.more; $('note').textContent=s.note;
 }
 function search(){
   const q=norm($('q').value); if(q.length<2)return $('found').innerHTML='';
@@ -172,20 +259,27 @@ function search(){
 // La ville est dans l'adresse : le bouton retour du téléphone marche.
 function route(){
   let h='';try{h=decodeURIComponent(location.hash.slice(1))}catch{}
-  const [id,name]=h.split('|'); ++run; trains=[]; state=''; ret=false; when='now';
+  const [id,name]=h.split('|'); ++run; live=h==='trajet'&&!!mine; trains=[]; state=''; ret=false; when='now';
   dest=id&&name?{id,name}:null; scrollTo(0,0);
   if(dest)load(); else draw();
+  if(live)refresh();
 }
 const pick=e=>{const b=e.target.closest('button');if(b)location.hash=encodeURIComponent(b.dataset.id+'|'+b.dataset.n)};
 $('pop').onclick=$('found').onclick=pick; $('q').oninput=search;
+$('list').onclick=e=>{const b=e.target.closest('[data-i]');if(b)follow(trains[b.dataset.i])};
+$('alts').onclick=e=>{const b=e.target.closest('[data-i]');if(b)follow(alts[b.dataset.i])};
+$('resume').onclick=()=>location.hash='trajet';
+$('other').onclick=()=>location.hash='';
+$('stop').onclick=()=>{mine=null;store('trip','null');location.hash=''};
 $('back').onclick=()=>{$('q').value='';location.hash=''};
 $('lang').onclick=()=>{lang=lang==='fr'?'ru':'fr';store('lang',lang);draw()};
 $('way').onclick=e=>{const b=e.target.closest('button');if(b){ret=b.dataset.k==='ret';load()}};
 $('when').onclick=e=>{const b=e.target.closest('button');if(b){when=b.dataset.k;load()}};
 $('more').onclick=()=>load(trains.length>0);
 addEventListener('hashchange',route);
-let hid=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else if(dest&&Date.now()-hid>60000)load()});
-get('stations/?format=json&lang=fr').then(j=>{stations=j?.station||[];dest?draw():search()}).catch(()=>{});
+let hid=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else if(live){drawLive();refresh()}else if(dest&&Date.now()-hid>60000)load()});
+get('stations/?format=json&lang=fr').then(j=>{stations=j?.station||[];dest||live?draw():search()}).catch(()=>{});
+if(mine&&!location.hash)history.replaceState(null,'','#trajet'); // trajet en cours : on y revient direct
 route();
 }
 </script>
