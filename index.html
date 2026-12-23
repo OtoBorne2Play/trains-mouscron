@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mes trains de Mouscron</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#10233f;--soft:#eef3fa;--mute:#4b5d78;--main:#0a4fa3;--sun:#ffd23f;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1a2b;--ink:#f2f5fa;--soft:#1b2c45;--mute:#b4c1d4;--bad:#ff9c94}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--main);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 14px}
+header>div,main{max-width:640px;margin:auto}
+header>div{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header b{font-size:22px}
+main{padding:20px 16px 60px}
+h1{font-size:30px;line-height:1.15;margin:8px 0 18px}
+button,input{font:inherit;color:inherit;min-height:56px;border-radius:14px;border:2px solid transparent;padding:8px 14px}
+button{background:var(--soft);font-weight:600;cursor:pointer}
+button[aria-pressed=true]{background:var(--sun);color:#10233f}
+:focus-visible{outline:4px solid var(--sun);outline-offset:2px}
+header button{background:#fff;color:#0a4fa3;min-height:48px}
+input{width:100%;border-color:var(--mute);background:var(--bg)}
+label{display:block;font-weight:600;margin:28px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid button{min-height:76px;font-size:21px;overflow-wrap:anywhere}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.row button{flex:1 1 auto}
+.wide{width:100%;margin-top:12px}
+#found{display:grid;gap:8px;margin-top:10px}#found button{text-align:left}
+details{background:var(--soft);border-radius:18px;margin-bottom:14px;padding:16px}
+summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+.t{font-size:32px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums}
+.m{color:var(--mute);font-size:18px}
+.bad{color:var(--bad);font-weight:700}
+ol{list-style:none;margin:16px 0 0;padding:0;counter-reset:n}
+li{border-top:1px solid var(--mute);padding:14px 0;display:flex;gap:12px;counter-increment:n}
+li::before{content:counter(n);flex:none;width:34px;height:34px;border-radius:50%;background:var(--main);color:#fff;font-weight:700;text-align:center;line-height:34px}
+li:has(.change){background:var(--sun);color:#10233f;border-radius:12px;padding-inline:10px;margin-inline:-10px}li:has(.change)+li{border:0}
+li b{font-variant-numeric:tabular-nums}
+.q{display:inline-block;background:var(--main);color:#fff;border-radius:8px;padding:1px 10px;font-weight:700}
+.change{font-weight:700}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div><b id="brand"></b><button id="lang"></button></div></header>
+<main>
+<noscript><h1>Ceci est un simple aperçu</h1><p>Les boutons ne marchent pas ici. Ouvrir la page avec son lien internet, dans Safari ou Chrome.</p><style>section{display:none}</style></noscript>
+<section id="home">
+  <h1 id="ask"></h1>
+  <div class="grid" id="pop"></div>
+  <label for="q" id="qlabel"></label>
+  <input id="q" type="search" autocomplete="off">
+  <div id="found" aria-live="polite"></div>
+</section>
+<section id="trip" hidden>
+  <button id="back"></button>
+  <h1 id="route"></h1>
+  <div class="row" id="way"></div>
+  <div class="row" id="when"></div>
+  <p id="msg" role="status"></p>
+  <div id="list"></div>
+  <button id="more" class="wide" hidden></button>
+  <p class="m" id="note"></p>
+</section>
+</main>
+<script>
+{
+const API='https://api.irail.be/', HOME='BE.NMBS.008885704', $=id=>document.getElementById(id);
+// id, nom français, nom affiché en gare, nom russe
+const POP=[
+['BE.NMBS.008891009','Bruges','Brugge','Брюгге'],
+['BE.NMBS.008896008','Courtrai','Kortrijk','Кортрейк'],
+['BE.NMBS.008885001','Tournai','Tournai','Турне'],
+['BE.NMBS.008892007','Gand-Saint-Pierre','Gent-Sint-Pieters','Гент'],
+['BE.NMBS.008891702','Ostende','Oostende','Остенде'],
+['BE.NMBS.008814001','Bruxelles-Midi','Bruxelles-Midi','Брюссель-Южный'],
+['BE.NMBS.008728600','Lille Flandres','Lille Flandres','Лилль'],
+['BE.NMBS.008821006','Anvers-Central','Antwerpen-Centraal','Антверпен'],
+[HOME,'Mouscron','Mouscron','Мускрон']];
+const T={
+fr:{other:'Русский',brand:'Trains de Mouscron',ask:'Où aller ?',q:'Une autre ville',ph:'Écrire la ville',none:'Aucune gare trouvée',back:'← Changer de ville',go:'Aller',ret:'Retour',now:'Prochain train',last:'Dernier train',tom:'Demain matin',load:'Recherche des trains…',err:'Les horaires ne répondent pas. Vérifier internet.',retry:'Réessayer',empty:'Aucun train trouvé.',gone:'Le dernier train d’aujourd’hui est déjà parti.',more:'Trains suivants',arr:'arrivée',direct:'Train direct, pas de changement',ch:(n,w)=>`${n} changement${n>1?'s':''}, à ${w}`,late:n=>`Retard : ${n} min`,cancel:'Train supprimé',missed:'Changement impossible à cause du retard',take:'Prendre le train marqué',plat:'Voie',off:'Descendre à',at:'Aller à la gare de',end:'C’est l’arrivée.',change:n=>`Changer de train : ${n} min pour aller au quai`,walk:'Marcher jusqu’à',note:'Horaires en direct. Vérifier la voie sur l’écran de la gare.'},
+ru:{other:'Français',brand:'Поезда из Мускрона',ask:'Куда поехать?',q:'Другой город',ph:'Название города',none:'Станция не найдена',back:'← Другой город',go:'Туда',ret:'Обратно',now:'Ближайший поезд',last:'Последний поезд',tom:'Завтра утром',load:'Ищем поезда…',err:'Расписание не отвечает. Проверьте интернет.',retry:'Повторить',empty:'Поезда не найдены.',gone:'Последний поезд на сегодня уже ушёл.',more:'Следующие поезда',arr:'прибытие',direct:'Прямой поезд, без пересадок',ch:(n,w)=>`Пересадок: ${n}. Где: ${w}`,late:n=>`Опоздание: ${n} мин`,cancel:'Поезд отменён',missed:'Из-за опоздания пересадка невозможна',take:'Сесть на поезд с надписью',plat:'Путь',off:'Выйти на станции',at:'Прийти на вокзал',end:'Вы приехали.',change:n=>`Пересадка: ${n} мин, чтобы перейти на платформу`,walk:'Идти пешком до',note:'Расписание в реальном времени. Проверьте путь на табло вокзала.'}};
+const store=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch{return null}};
+let lang=store('lang')==='ru'?'ru':'fr', stations=[], dest=null, ret=false, when='now', trains=[], state='', run=0;
+const t=()=>T[lang], esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\d]+/gu,' ').trim();
+const clock=s=>new Date(s*1000).toLocaleTimeString('fr-BE',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit',hour12:false});
+const short=p=>lang==='ru'?p[3]:p[1];
+// Le nom affiché en gare (souvent néerlandais) accompagne toujours le nom familier.
+function label(fr){
+  const p=POP.find(p=>p[1]===fr), std=p?p[2]:stations.find(s=>s.name===fr)?.standardname||fr;
+  const nm=p?short(p):fr;
+  return std.includes(nm)?nm:`${nm} (${std.includes('/')?fr:std})`;
+}
+const real=x=>+x.time+ +x.delay;
+function brussels(sec){
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Brussels',year:'2-digit',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(sec*1000).map(x=>[x.type,x.value]));
+  return [p.day+p.month+p.year,p.hour+p.minute];
+}
+function start(){
+  const now=Date.now()/1000, [d,h]=brussels(now);
+  // Journée ferroviaire : jusqu'à 3 h du matin. « Dernier » = dernier arrivé avant 3 h.
+  if(when==='last')return [brussels(now+(36-(+h.slice(0,2))-(h<'0300'?24:0))*3600)[0],'0300'];
+  // midi + 24 h : reste « demain » même au changement d'heure
+  if(when==='tom')return [brussels(now+(36-(+h.slice(0,2)))*3600)[0],'0700'];
+  return [d,h];
+}
+async function get(path){
+  const c=new AbortController(), k=setTimeout(()=>c.abort(),15000);
+  try{const r=await fetch(API+path,{signal:c.signal});
+    if(r.status===404)return null; if(!r.ok)throw Error(r.status); return await r.json();
+  }finally{clearTimeout(k)}
+}
+async function load(next){
+  const id=++run; if(!next)trains=[];
+  state='load'; draw();
+  const [d,h]=next?brussels(+trains.at(-1).departure.time+60):start(), [a,b]=ret?[dest.id,HOME]:[HOME,dest.id];
+  try{
+    const j=await get(`connections/?from=${encodeURIComponent(a)}&to=${encodeURIComponent(b)}&date=${d}&time=${h}&timesel=${!next&&when==='last'?'arrival':'departure'}&format=json&lang=fr`);
+    if(id!==run)return;
+    const seen=new Set(trains.map(c=>c.departure.time+c.arrival.time)), now=Date.now()/1000;
+    let got=j?.connection||[];
+    if(when==='last')got=got.filter(ok).sort((x,y)=>y.departure.time-x.departure.time||x.arrival.time-y.arrival.time).slice(0,1);
+    const left=got.filter(c=>!seen.has(c.departure.time+c.arrival.time)&&real(c.departure)>=now-60);
+    trains.push(...left);
+    state=trains.length?'':when==='last'&&got.length?'gone':'empty';
+  }catch{ if(id!==run)return; state='err'; }
+  draw();
+}
+const parts=c=>{const v=c.vias?.via||[];return {v,dep:[c.departure,...v.map(x=>x.departure)],arr:[...v.map(x=>x.arrival),c.arrival]}};
+const cancelled=c=>{const {dep,arr}=parts(c);return [...dep,...arr].some(x=>x.canceled==='1')};
+const missed=c=>parts(c).v.some(x=>real(x.departure)<real(x.arrival));
+const ok=c=>!cancelled(c)&&!missed(c);
+function card(c,i){
+  const {v,dep,arr}=parts(c), late=Math.round(c.departure.delay/60);
+  const name=x=>esc(label(x.station)), time=x=>`<b>${clock(x.time)}</b>`+(x.delay>=60?` <span class="bad">+${Math.round(x.delay/60)}</span>`:'');
+  const plat=x=>x.platform&&x.platform!=='?'?` <span class="q">${t().plat} ${esc(x.platform)}</span>`:'';
+  const steps=[`${t().at} <b>${name(c.departure)}</b>${plat(c.departure)}`];
+  dep.forEach((x,n)=>{
+    steps.push(`${time(x)} · `+(x.walking==='1'?`${t().walk} <b>${name(arr[n])}</b>`:`${t().take} <b>${esc(label(x.direction?.name||arr[n].station))}</b>`));
+    steps.push(`${time(arr[n])} · ${t().off} <b>${name(arr[n])}</b>${v[n]?'':'. '+t().end}`);
+    if(v[n])steps.push(`<span class="change">${t().change(Math.max(0,Math.round((real(v[n].departure)-real(v[n].arrival))/60)))}${plat(v[n].departure)}</span>`);
+  });
+  const bad=cancelled(c)?t().cancel:missed(c)?t().missed:late>0?t().late(late):'';
+  return `<details${i===Math.max(0,trains.findIndex(ok))?' open':''}><summary><div class="t">${clock(c.departure.time)} → ${clock(c.arrival.time)}</div><div>${v.length?t().ch(v.length,v.map(x=>name(x.arrival)).join(', ')):t().direct}</div>`+
+    (bad?`<div class="bad">${bad}</div>`:'')+`</summary><ol>${steps.map(x=>`<li><div>${x}</div></li>`).join('')}</ol></details>`;
+}
+const chips=(el,o,cur)=>$(el).innerHTML=o.map(([k,s])=>`<button data-k="${k}" aria-pressed="${k===cur}">${s}</button>`).join('');
+function draw(){
+  const s=t(); document.documentElement.lang=lang; document.title=s.brand;
+  $('brand').textContent=s.brand; $('lang').textContent=s.other; $('lang').lang=lang==='fr'?'ru':'fr';
+  $('home').hidden=!!dest; $('trip').hidden=!dest;
+  $('ask').textContent=s.ask; $('qlabel').textContent=s.q; $('q').placeholder=s.ph;
+  $('pop').innerHTML=POP.slice(0,8).map(p=>`<button data-id="${p[0]}" data-n="${p[1]}">${short(p)}</button>`).join('');
+  if(!dest)return search();
+  const a=label('Mouscron'), b=label(dest.name);
+  $('back').textContent=s.back; $('route').textContent=ret?`${b} → ${a}`:`${a} → ${b}`;
+  chips('way',[['go',s.go],['ret',s.ret]],ret?'ret':'go'); chips('when',[['now',s.now],['last',s.last],['tom',s.tom]],when);
+  $('msg').textContent={load:s.load,err:s.err,empty:s.empty,gone:s.gone}[state]||''; $('msg').hidden=!state; $('msg').className=state==='err'?'bad':'';
+  $('list').innerHTML=trains.map(card).join('');
+  $('more').hidden=state!=='err'&&(!!state||when==='last'); $('more').textContent=state==='err'?s.retry:s.more; $('note').textContent=s.note;
+}
+function search(){
+  const q=norm($('q').value); if(q.length<2)return $('found').innerHTML='';
+  const all=[...POP.slice(0,8).map(p=>({id:p[0],name:p[1],hay:p.slice(1)})),...stations.filter(s=>s.id!==HOME&&!POP.some(p=>p[1]===s.name)).map(s=>({id:s.id,name:s.name,hay:[s.name,s.standardname]}))];
+  const rank=s=>Math.min(...s.hay.map(h=>{h=norm(h);return h.startsWith(q)?0:h.includes(' '+q)?1:h.includes(q)?2:9}));
+  const hit=all.map(s=>[rank(s),s]).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]).slice(0,6);
+  $('found').innerHTML=hit.map(([,s])=>`<button data-id="${esc(s.id)}" data-n="${esc(s.name)}">${esc(label(s.name))}</button>`).join('')||t().none;
+}
+// La ville est dans l'adresse : le bouton retour du téléphone marche.
+function route(){
+  let h='';try{h=decodeURIComponent(location.hash.slice(1))}catch{}
+  const [id,name]=h.split('|'); ++run; trains=[]; state=''; ret=false; when='now';
+  dest=id&&name?{id,name}:null; scrollTo(0,0);
+  if(dest)load(); else draw();
+}
+const pick=e=>{const b=e.target.closest('button');if(b)location.hash=encodeURIComponent(b.dataset.id+'|'+b.dataset.n)};
+$('pop').onclick=$('found').onclick=pick; $('q').oninput=search;
+$('back').onclick=()=>{$('q').value='';location.hash=''};
+$('lang').onclick=()=>{lang=lang==='fr'?'ru':'fr';store('lang',lang);draw()};
+$('way').onclick=e=>{const b=e.target.closest('button');if(b){ret=b.dataset.k==='ret';load()}};
+$('when').onclick=e=>{const b=e.target.closest('button');if(b){when=b.dataset.k;load()}};
+$('more').onclick=()=>load(trains.length>0);
+addEventListener('hashchange',route);
+let hid=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else if(dest&&Date.now()-hid>60000)load()});
+get('stations/?format=json&lang=fr').then(j=>{stations=j?.station||[];dest?draw():search()}).catch(()=>{});
+route();
+}
+</script>
+</body>
+</html>
